@@ -1,0 +1,10 @@
+*.iml
+.gradle/
+.idea/
+local.properties
+build/
+app/build/
+app/src/main/cpp/llama.cpp/
+*.apk
+*.part
+.DS_Store

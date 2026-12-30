@@ -39,11 +39,32 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" "ndk;27.0.12077973" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
 
+      # --no-build-cache : on repart toujours des sources, jamais d'un résultat mis en cache.
       - name: Compiler l'APK (signé avec la clé de debug)
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle clean assembleDebug --no-daemon --no-build-cache --stacktrace
 
       - name: Renommer l'APK
         run: cp app/build/outputs/apk/debug/app-debug.apk ia-locale-julu.apk
+
+      - name: Vérifier l'APK (écran principal et moteur présents)
+        run: |
+          set -e
+          rm -rf /tmp/apkcheck
+          mkdir -p /tmp/apkcheck
+          unzip -q -o ia-locale-julu.apk 'classes*.dex' 'lib/*' -d /tmp/apkcheck
+          if ! grep -q -a 'Lfr/outilsmaison/ialocale/MainActivity;' /tmp/apkcheck/classes*.dex; then
+            echo "ERREUR : l'écran principal (MainActivity) est absent de l'APK. Publication annulée."
+            exit 1
+          fi
+          if ! grep -q -a 'Lfr/outilsmaison/ialocale/MainActivityKt;' /tmp/apkcheck/classes*.dex; then
+            echo "ERREUR : l'interface Compose est absente de l'APK. Publication annulée."
+            exit 1
+          fi
+          if [ ! -f /tmp/apkcheck/lib/arm64-v8a/libjulullama.so ]; then
+            echo "ERREUR : le moteur natif libjulullama.so est absent de l'APK. Publication annulée."
+            exit 1
+          fi
+          echo "APK vérifié : écran principal, interface et moteur présents."
 
       - name: Déposer l'APK en artifact
         uses: actions/upload-artifact@v4

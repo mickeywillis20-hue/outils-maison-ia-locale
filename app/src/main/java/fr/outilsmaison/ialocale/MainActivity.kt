@@ -1,10 +1,14 @@
 package fr.outilsmaison.ialocale
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +48,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -52,11 +57,16 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -88,10 +98,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
@@ -115,7 +129,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { CHAT, MODELS, HISTORY, HELP }
+private enum class Screen { CHAT, MODELS, HISTORY, HELP, REMOTE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,6 +146,7 @@ private fun AppRoot(vm: AppViewModel, ui: UiState) {
         Screen.MODELS -> "Modèles"
         Screen.HISTORY -> "Historique"
         Screen.HELP -> "Aide"
+        Screen.REMOTE -> "Accès à distance"
     }
     val subtitle = when {
         screen != Screen.CHAT -> ""
@@ -177,6 +192,9 @@ private fun AppRoot(vm: AppViewModel, ui: UiState) {
                         IconButton(onClick = { screen = Screen.HELP }) {
                             Icon(Icons.Default.HelpOutline, contentDescription = "Aide")
                         }
+                        IconButton(onClick = { screen = Screen.REMOTE }) {
+                            Icon(Icons.Default.PhoneAndroid, contentDescription = "Accès à distance")
+                        }
                     }
                 }
             )
@@ -203,6 +221,7 @@ private fun AppRoot(vm: AppViewModel, ui: UiState) {
                     }
                 )
                 Screen.HELP -> HelpScreen(vm = vm, ui = ui)
+                Screen.REMOTE -> RemoteAccessScreen()
             }
         }
     }
@@ -929,17 +948,26 @@ private fun HelpScreen(vm: AppViewModel, ui: UiState) {
             }
         }
 
+        HelpCard(title = "Accès à distance (optionnel)") {
+            Text(
+                "L'écran « Accès à distance » (icône téléphone en haut de l'écran de discussion) permet de laisser un assistant distant agir sur le téléphone. " +
+                    "Le serveur n'écoute que sur l'adresse Tailscale, sur le port fixe 8765, et exige un jeton secret. Rien n'est actif tant que tu n'as pas appuyé sur « Activer l'accès à distance ». " +
+                    "Le gros bouton rouge « COUPER L'ACCÈS » arrête tout immédiatement. Pour couper complètement, tu peux aussi désactiver le service d'accessibilité ou Tailscale.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+
         HelpCard(title = "Vie privée et fonctionnement") {
             Text(
                 "• Aucun compte, aucune inscription, aucune publicité.\n" +
-                    "• L'application n'a pas la permission Internet : la discussion se fait entièrement sur le téléphone.\n" +
+                    "• La discussion se fait entièrement sur le téléphone et n'utilise pas Internet. La permission Internet sert seulement à l'accès à distance optionnel (écran « Accès à distance »), qui n'écoute que sur ton réseau Tailscale et seulement quand tu l'actives.\n" +
                     "• Le moteur est llama.cpp (logiciel libre, licence MIT), compilé pour les téléphones arm64.\n" +
                     "• Le calcul se fait sur le processeur du téléphone, avec tous ses cœurs. Le GPU (Vulkan) n'est pas utilisé dans cette version.\n" +
                     "• Tes discussions sont gardées dans l'application. Rien n'est effacé sans ton accord.",
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                "IA locale pour Julu · version 1.0 · moteur llama.cpp b4870",
+                "IA locale pour Julu · version 1.1 · moteur llama.cpp b4870",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

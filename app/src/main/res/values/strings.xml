@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">IA locale</string>
+    <string name="accessibility_service_label">Contrôle à distance (IA locale)</string>
+    <string name="accessibility_service_description">Permet à l\'application IA locale de lire l\'écran et de faire des gestes quand l\'accès à distance est activé. Désactive ce service pour couper l\'accès.</string>
 </resources>

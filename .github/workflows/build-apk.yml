@@ -46,7 +46,7 @@ jobs:
       - name: Renommer l'APK
         run: cp app/build/outputs/apk/debug/app-debug.apk ia-locale-julu.apk
 
-      - name: Vérifier l'APK (écran principal et moteur présents)
+      - name: Vérifier l'APK (écran principal, moteur et accès à distance présents)
         run: |
           set -e
           rm -rf /tmp/apkcheck
@@ -64,7 +64,15 @@ jobs:
             echo "ERREUR : le moteur natif libjulullama.so est absent de l'APK. Publication annulée."
             exit 1
           fi
-          echo "APK vérifié : écran principal, interface et moteur présents."
+          if ! grep -q -a 'Lfr/outilsmaison/ialocale/RemoteAccessService;' /tmp/apkcheck/classes*.dex; then
+            echo "ERREUR : le serveur d'accès à distance est absent de l'APK. Publication annulée."
+            exit 1
+          fi
+          if ! grep -q -a 'Lfr/outilsmaison/ialocale/ControlAccessibilityService;' /tmp/apkcheck/classes*.dex; then
+            echo "ERREUR : le service d'accessibilité est absent de l'APK. Publication annulée."
+            exit 1
+          fi
+          echo "APK vérifié : écran principal, interface, moteur et accès à distance présents."
 
       - name: Déposer l'APK en artifact
         uses: actions/upload-artifact@v4
@@ -80,7 +88,9 @@ jobs:
           gh release view derniere-version --repo "${{ github.repository }}" > /dev/null 2>&1 \
             || gh release create derniere-version --repo "${{ github.repository }}" \
                  --title "IA locale pour Julu" \
-                 --notes "APK signé (clé de debug), arm64-v8a, Android 8 ou plus récent. Installation et téléchargement du modèle : voir le README du dépôt." \
+                 --notes "APK signé (clé de debug), arm64-v8a, Android 8 ou plus récent." \
                  --latest
           gh release upload derniere-version ia-locale-julu.apk --repo "${{ github.repository }}" --clobber
-          gh release edit derniere-version --repo "${{ github.repository }}" --latest
+          gh release edit derniere-version --repo "${{ github.repository }}" \
+            --notes "APK signé (clé de debug), arm64-v8a, Android 8 ou plus récent. Version 1.1 : IA locale sans internet + accès à distance optionnel (serveur sur Tailscale, port fixe 8765, jeton secret, bouton COUPER L'ACCÈS). Installation, modèle conseillé et mode d'emploi : voir le README du dépôt." \
+            --latest
